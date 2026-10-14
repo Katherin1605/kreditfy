@@ -66,14 +66,21 @@ const Earnings = () => {
 
   const totals = rows.reduce(
     (acc, r) => ({
-      ventas:   acc.ventas   + parseFloat(r.ventas   || 0),
-      ingresos: acc.ingresos + parseFloat(r.ingresos || 0),
-      gastos:   acc.gastos   + parseFloat(r.gastos   || 0),
-      ganancia: acc.ganancia + parseFloat(r.ganancia  || 0),
-      socio_1:  acc.socio_1  + parseFloat(r.socio_1   || 0),
-      socio_2:  acc.socio_2  + parseFloat(r.socio_2   || 0),
+      ventas:              acc.ventas              + parseFloat(r.ventas              || 0),
+      ingresos:            acc.ingresos            + parseFloat(r.ingresos            || 0),
+      ingresos_bs:         acc.ingresos_bs         + parseFloat(r.ingresos_bs         || 0),
+      ingresos_sin_tasa:   acc.ingresos_sin_tasa   + parseFloat(r.ingresos_sin_tasa   || 0),
+      gastos:              acc.gastos              + parseFloat(r.gastos              || 0),
+      gastos_bs:           acc.gastos_bs           + parseFloat(r.gastos_bs           || 0),
+      gastos_sin_tasa:     acc.gastos_sin_tasa     + parseFloat(r.gastos_sin_tasa     || 0),
+      ganancia:            acc.ganancia            + parseFloat(r.ganancia            || 0),
+      ganancia_bs:         acc.ganancia_bs         + parseFloat(r.ganancia_bs         || 0),
+      socio_1:             acc.socio_1             + parseFloat(r.socio_1             || 0),
+      socio_2:             acc.socio_2             + parseFloat(r.socio_2             || 0),
+      socio_1_bs:          acc.socio_1_bs          + parseFloat(r.socio_1_bs          || 0),
+      socio_2_bs:          acc.socio_2_bs          + parseFloat(r.socio_2_bs          || 0),
     }),
-    { ventas: 0, ingresos: 0, gastos: 0, ganancia: 0, socio_1: 0, socio_2: 0 }
+    { ventas: 0, ingresos: 0, ingresos_bs: 0, ingresos_sin_tasa: 0, gastos: 0, gastos_bs: 0, gastos_sin_tasa: 0, ganancia: 0, ganancia_bs: 0, socio_1: 0, socio_2: 0, socio_1_bs: 0, socio_2_bs: 0 }
   );
 
   return (
@@ -137,19 +144,43 @@ const Earnings = () => {
                         {hasData ? <AmountDisplay amount={row.ventas} rates={rates} /> : '—'}
                       </td>
                       <td className="px-4 py-2 text-success">
-                        {hasData ? <AmountDisplay amount={row.ingresos} rates={rates} /> : '—'}
+                        {hasData ? (
+                          <div className="d-flex align-items-center gap-1">
+                            <AmountDisplay amount={row.ingresos} bsAmount={row.ingresos_bs || null} rates={rates} />
+                            {parseFloat(row.ingresos_sin_tasa || 0) > 0 && (
+                              <span
+                                className="text-warning"
+                                title={`${row.ingresos_sin_tasa} USD sin tasa registrada — no incluidos en el total Bs`}
+                              >
+                                <i className="bi bi-exclamation-triangle-fill"></i>
+                              </span>
+                            )}
+                          </div>
+                        ) : '—'}
                       </td>
                       <td className="px-4 py-2 text-danger">
-                        {hasData ? <AmountDisplay amount={row.gastos} rates={rates} /> : '—'}
+                        {hasData ? (
+                          <div className="d-flex align-items-center gap-1">
+                            <AmountDisplay amount={row.gastos} bsAmount={row.gastos_bs || null} rates={rates} />
+                            {parseFloat(row.gastos_sin_tasa || 0) > 0 && (
+                              <span
+                                className="text-warning"
+                                title={`${row.gastos_sin_tasa} USD sin tasa registrada — no incluidos en el total Bs`}
+                              >
+                                <i className="bi bi-exclamation-triangle-fill"></i>
+                              </span>
+                            )}
+                          </div>
+                        ) : '—'}
                       </td>
                       <td className="px-4 py-2 fw-semibold">
-                        {hasData ? <AmountDisplay amount={row.ganancia} rates={rates} /> : '—'}
+                        {hasData ? <AmountDisplay amount={row.ganancia} bsAmount={row.ganancia_bs || null} rates={rates} /> : '—'}
                       </td>
                       <td className="px-4 py-2">
-                        {hasData ? <AmountDisplay amount={row.socio_1} rates={rates} /> : '—'}
+                        {hasData ? <AmountDisplay amount={row.socio_1} bsAmount={row.socio_1_bs || null} rates={rates} /> : '—'}
                       </td>
                       <td className="px-4 py-2">
-                        {hasData ? <AmountDisplay amount={row.socio_2} rates={rates} /> : '—'}
+                        {hasData ? <AmountDisplay amount={row.socio_2} bsAmount={row.socio_2_bs || null} rates={rates} /> : '—'}
                       </td>
                       <td className="px-4 py-2">
                         <span className={`badge ${row.cerrado ? 'bg-success' : 'bg-secondary'}`}>
@@ -175,11 +206,29 @@ const Earnings = () => {
                 <tr>
                   <td className="px-4 py-2 fw-bold">Totales {selectedYear}</td>
                   <td className="px-4 py-2 fw-bold text-primary"><AmountDisplay amount={totals.ventas} rates={rates} /></td>
-                  <td className="px-4 py-2 fw-bold text-success"><AmountDisplay amount={totals.ingresos} rates={rates} /></td>
-                  <td className="px-4 py-2 fw-bold text-danger"><AmountDisplay amount={totals.gastos} rates={rates} /></td>
-                  <td className="px-4 py-2 fw-bold"><AmountDisplay amount={totals.ganancia} rates={rates} /></td>
-                  <td className="px-4 py-2 fw-bold"><AmountDisplay amount={totals.socio_1} rates={rates} /></td>
-                  <td className="px-4 py-2 fw-bold"><AmountDisplay amount={totals.socio_2} rates={rates} /></td>
+                  <td className="px-4 py-2 fw-bold text-success">
+                    <div className="d-flex align-items-center gap-1">
+                      <AmountDisplay amount={totals.ingresos} bsAmount={totals.ingresos_bs || null} rates={rates} />
+                      {totals.ingresos_sin_tasa > 0 && (
+                        <span className="text-warning" title={`${totals.ingresos_sin_tasa} USD sin tasa en el año`}>
+                          <i className="bi bi-exclamation-triangle-fill"></i>
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 fw-bold text-danger">
+                    <div className="d-flex align-items-center gap-1">
+                      <AmountDisplay amount={totals.gastos} bsAmount={totals.gastos_bs || null} rates={rates} />
+                      {totals.gastos_sin_tasa > 0 && (
+                        <span className="text-warning" title={`${totals.gastos_sin_tasa} USD sin tasa en el año`}>
+                          <i className="bi bi-exclamation-triangle-fill"></i>
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 fw-bold"><AmountDisplay amount={totals.ganancia} bsAmount={totals.ganancia_bs || null} rates={rates} /></td>
+                  <td className="px-4 py-2 fw-bold"><AmountDisplay amount={totals.socio_1} bsAmount={totals.socio_1_bs || null} rates={rates} /></td>
+                  <td className="px-4 py-2 fw-bold"><AmountDisplay amount={totals.socio_2} bsAmount={totals.socio_2_bs || null} rates={rates} /></td>
                   <td className="px-4 py-2"></td>
                   <td className="px-4 py-2"></td>
                 </tr>

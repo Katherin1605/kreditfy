@@ -28,16 +28,20 @@ export const getMonthlySummary = async (year, currency = '', tenantId) => {
 
   const [ingresosRes, gastosRes, closingsRes, ventasRes] = await Promise.all([
     pool.query(
-      `SELECT EXTRACT(MONTH FROM payment_date)::int AS month,
-              SUM(amount)::numeric                    AS ingresos
+      `SELECT EXTRACT(MONTH FROM payment_date)::int                                        AS month,
+              SUM(amount)::numeric                                                           AS ingresos,
+              SUM(CASE WHEN exchange_rate IS NOT NULL THEN amount * exchange_rate ELSE 0 END)::numeric AS ingresos_bs,
+              SUM(CASE WHEN exchange_rate IS NULL     THEN amount                ELSE 0 END)::numeric AS ingresos_sin_tasa
        FROM payments
        WHERE EXTRACT(YEAR FROM payment_date) = $1 ${tenantFilter}${cFilter}
        GROUP BY EXTRACT(MONTH FROM payment_date)`,
       params
     ),
     pool.query(
-      `SELECT EXTRACT(MONTH FROM date)::int AS month,
-              SUM(cost * quantity)::numeric  AS gastos
+      `SELECT EXTRACT(MONTH FROM date)::int                                                          AS month,
+              SUM(cost * quantity)::numeric                                                           AS gastos,
+              SUM(CASE WHEN exchange_rate IS NOT NULL THEN cost * quantity * exchange_rate ELSE 0 END)::numeric AS gastos_bs,
+              SUM(CASE WHEN exchange_rate IS NULL     THEN cost * quantity                ELSE 0 END)::numeric AS gastos_sin_tasa
        FROM shopping
        WHERE EXTRACT(YEAR FROM date) = $1 ${tenantFilter}${cFilter}
        GROUP BY EXTRACT(MONTH FROM date)`,
@@ -69,10 +73,15 @@ export const getMonthlySummary = async (year, currency = '', tenantId) => {
     const closing  = closingsRes.rows.find(r => r.month === m);
     const ventaRow = ventasRes.rows.find(r => r.month === m);
 
-    const ventas   = parseFloat(ventaRow?.ventas  || 0);
-    const ingresos = parseFloat(ingRow?.ingresos   || 0);
-    const gastos   = parseFloat(gasRow?.gastos     || 0);
-    const ganancia = ingresos - gastos;
+    const ventas             = parseFloat(ventaRow?.ventas           || 0);
+    const ingresos           = parseFloat(ingRow?.ingresos           || 0);
+    const ingresos_bs        = parseFloat(ingRow?.ingresos_bs        || 0);
+    const ingresos_sin_tasa  = parseFloat(ingRow?.ingresos_sin_tasa  || 0);
+    const gastos             = parseFloat(gasRow?.gastos             || 0);
+    const gastos_bs          = parseFloat(gasRow?.gastos_bs          || 0);
+    const gastos_sin_tasa    = parseFloat(gasRow?.gastos_sin_tasa    || 0);
+    const ganancia           = ingresos - gastos;
+    const ganancia_bs        = ingresos_bs - gastos_bs;
 
     months.push({
       month:      m,
@@ -80,10 +89,17 @@ export const getMonthlySummary = async (year, currency = '', tenantId) => {
       year:       targetYear,
       ventas,
       ingresos,
+      ingresos_bs,
+      ingresos_sin_tasa,
       gastos,
+      gastos_bs,
+      gastos_sin_tasa,
       ganancia,
-      socio_1:   ganancia / 2,
-      socio_2:   ganancia / 2,
+      ganancia_bs,
+      socio_1:    ganancia / 2,
+      socio_2:    ganancia / 2,
+      socio_1_bs: ganancia_bs / 2,
+      socio_2_bs: ganancia_bs / 2,
       cerrado:   closing?.cerrado || false,
       notas:     closing?.notas   || null,
     });

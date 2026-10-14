@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { formatCurrency, formatDate } from '../utils/currency';
@@ -23,8 +23,12 @@ const METHOD_LABELS = { cash: 'Efectivo', transfer: 'Transferencia', card: 'Tarj
 const Payments = () => {
   const [sales, setSales] = useState([]);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('pending');
-  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [statusFilter, setStatusFilter] = useState(
+    () => localStorage.getItem('payments_statusFilter') || 'pending'
+  );
+  const [selectedMonth, setSelectedMonth] = useState(
+    () => localStorage.getItem('payments_selectedMonth') || new Date().toISOString().slice(0, 7)
+  );
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -43,20 +47,31 @@ const Payments = () => {
   const monthTo   = new Date(mYear, mMonth, 0).toISOString().split('T')[0];
 
   useEffect(() => {
+    localStorage.setItem('payments_selectedMonth', selectedMonth);
+  }, [selectedMonth]);
+
+  useEffect(() => {
+    localStorage.setItem('payments_statusFilter', statusFilter);
+  }, [statusFilter]);
+
+  useEffect(() => {
     loadSales(search, page, monthFrom, monthTo, statusFilter);
   }, [page]);
 
   useEffect(() => {
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      setPage(1);
-      loadSales(search, 1, monthFrom, monthTo, statusFilter);
+      if (page !== 1) {
+        setPage(1); // el [page] effect dispara loadSales con search actualizado
+      } else {
+        loadSales(search, 1, monthFrom, monthTo, statusFilter);
+      }
     }, 350);
   }, [search]);
 
   useEffect(() => {
-    setPage(1);
-    loadSales(search, 1, monthFrom, monthTo, statusFilter);
+    if (page !== 1) setPage(1);
+    else loadSales(search, 1, monthFrom, monthTo, statusFilter);
   }, [selectedMonth, statusFilter]);
 
   useEffect(() => {
@@ -66,8 +81,8 @@ const Payments = () => {
       .catch(() => {});
   }, [payForm.payment_date, showPayForm]);
 
-  const loadSales = (q = '', p = 1, from = '', to = '', status = 'pending') => {
-    setLoading(true);
+  const loadSales = (q = '', p = 1, from = '', to = '', status = 'pending', silent = false) => {
+    if (!silent) setLoading(true);
     const params = { page: p, limit: LIMIT, status };
     if (q) params.q = q;
     if (from) params.date_from = from;
@@ -84,7 +99,7 @@ const Payments = () => {
         }
       })
       .catch(err => toast.error(err.response?.data?.error || 'Error al cargar las ventas'))
-      .finally(() => setLoading(false));
+      .finally(() => { if (!silent) setLoading(false); });
   };
 
   const handleSelectSale = (sale) => {
@@ -114,13 +129,23 @@ const Payments = () => {
       axios.get(`/sales/${selectedSale.id}`),
       axios.get(`/payments/sale/${selectedSale.id}`),
     ]).then(([detailRes, paymentsRes]) => {
-      loadSales(search, page, monthFrom, monthTo);
-      setSaleDetail(detailRes.data);
+      const updatedSale = detailRes.data;
+      const statusChanged = updatedSale.status !== selectedSale.status;
+
+      setSaleDetail(updatedSale);
       setPayments(paymentsRes.data);
-      setSelectedSale(prev => ({ ...prev, ...detailRes.data }));
+      setSelectedSale(prev => ({ ...prev, ...updatedSale }));
       setShowPayForm(false);
       setEditingPayment(null);
       setPayForm({ cuotasAPagar: 1, amount: '', method: '', payment_date: new Date().toISOString().split('T')[0], exchange_rate: '' });
+
+      if (statusChanged) {
+        // La venta cambió de estado: recargar lista (con skeleton)
+        loadSales(search, page, monthFrom, monthTo, statusFilter);
+      } else {
+        // Mismo estado: actualizar el item en la lista sin mostrar skeleton
+        setSales(prev => prev.map(s => s.id === updatedSale.id ? { ...s, ...updatedSale } : s));
+      }
     });
 
   const handleSubmitPago = (e) => {
@@ -187,6 +212,16 @@ const Payments = () => {
   };
 
   const hasFilters = !!search;
+
+  const totalPagadoBs = useMemo(
+    () => payments.reduce((sum, p) =>
+      p.exchange_rate ? sum + parseFloat(p.amount) * parseFloat(p.exchange_rate) : sum, 0),
+    [payments]
+  );
+  const hayPagosSinTasa = useMemo(
+    () => payments.some(p => !p.exchange_rate),
+    [payments]
+  );
 
   return (
     <>
@@ -396,7 +431,19 @@ const Payments = () => {
                 </div>
                 <div className="d-flex justify-content-between mb-1 text-success">
                   <span>Pagado</span>
-                  <AmountDisplay amount={selectedSale.total_paid} rates={rates} storedRate={selectedSale.exchange_rate} />
+                  <div className="text-end">
+                    <AmountDisplay
+                      amount={selectedSale.total_paid}
+                      bsAmount={totalPagadoBs > 0 ? totalPagadoBs : null}
+                      rates={rates}
+                    />
+                    {hayPagosSinTasa && (
+                      <small className="text-warning d-block">
+                        <i className="bi bi-exclamation-triangle-fill me-1"></i>
+                        Algunos pagos sin tasa registrada
+                      </small>
+                    )}
+                  </div>
                 </div>
                 <div className="d-flex justify-content-between fw-bold text-warning">
                   <span>Saldo pendiente</span>
@@ -412,19 +459,29 @@ const Payments = () => {
                         <thead className="table-light">
                           <tr>
                             <th className="small">Fecha</th>
-                            <th className="small">Monto</th>
+                            <th className="small">Monto $</th>
+                            <th className="small">Monto Bs</th>
                             <th className="small">Método</th>
                             <th></th>
                           </tr>
                         </thead>
                         <tbody>
-                          {payments.map(p => (
-                            <tr key={p.id}>
+                          {payments.map(p => {
+                            const bs = p.exchange_rate
+                              ? parseFloat(p.amount) * parseFloat(p.exchange_rate)
+                              : null;
+                            return (<tr key={p.id}>
                               <td className="small text-muted">
                                 {formatDate(p.payment_date || p.created_at)}
                               </td>
-                              <td>
-                                <AmountDisplay amount={p.amount} rates={rates} storedRate={p.exchange_rate} className="text-success fw-bold small" />
+                              <td className="small text-success fw-bold">
+                                {formatCurrency(p.amount, 'USD')}
+                              </td>
+                              <td className="small">
+                                {bs !== null
+                                  ? <span className="text-success fw-bold">{formatCurrency(bs, 'BsF')}</span>
+                                  : <span className="text-warning" title="Sin tasa registrada">—</span>
+                                }
                               </td>
                               <td className="small text-muted">
                                 {METHOD_LABELS[p.method] || p.method || '—'}
@@ -447,8 +504,8 @@ const Payments = () => {
                                   <i className="bi bi-trash"></i>
                                 </button>
                               </td>
-                            </tr>
-                          ))}
+                            </tr>);
+                          })}
                         </tbody>
                       </table>
                     </div>
