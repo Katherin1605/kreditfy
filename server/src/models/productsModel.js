@@ -1,5 +1,20 @@
 import pool from "../../db/config.js";
 
+// Permitir stock negativo: eliminar constraint >= 0 y actualizar trigger
+pool.query(`
+  ALTER TABLE products DROP CONSTRAINT IF EXISTS products_stock_check
+`).catch(() => {});
+
+pool.query(`
+  CREATE OR REPLACE FUNCTION decrease_stock()
+  RETURNS TRIGGER AS $$
+  BEGIN
+    UPDATE products SET stock = stock - NEW.quantity WHERE id = NEW.product_id;
+    RETURN NEW;
+  END;
+  $$ LANGUAGE plpgsql
+`).catch(err => console.error('[products] Error actualizando trigger decrease_stock:', err));
+
 export const getAllProducts = async (tenantId) => {
   const params = [];
   let where = '';

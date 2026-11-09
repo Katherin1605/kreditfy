@@ -21,6 +21,7 @@ const FormSales = ({
   const [cantidad, setCantidad] = useState(1);
   const [precioUnitario, setPrecioUnitario] = useState('');
   const [stepError, setStepError] = useState('');
+  const [stockWarnings, setStockWarnings] = useState([]);
   const [localExchangeRate, setLocalExchangeRate] = useState(exchangeRate ?? '');
 
   useEffect(() => {
@@ -57,6 +58,25 @@ const FormSales = ({
     if (cantidadNum < 1) return;
     const precio = parseFloat(precioUnitario);
     if (isNaN(precio) || precio < 0) return;
+
+    const stockDisponible = parseInt(product.stock) || 0;
+    const existingItem = items.find(i => i.product_id === product.id);
+    const cantidadTotal = cantidadNum + (existingItem?.quantity || 0);
+
+    if (cantidadTotal > stockDisponible) {
+      setStockWarnings(prev => {
+        const others = prev.filter(w => w.product_id !== product.id);
+        return [...others, {
+          product_id: product.id,
+          name: product.name,
+          stock: stockDisponible,
+          solicitado: cantidadTotal,
+        }];
+      });
+    } else {
+      setStockWarnings(prev => prev.filter(w => w.product_id !== product.id));
+    }
+
     const existingIndex = items.findIndex(i => i.product_id === product.id);
     if (existingIndex >= 0) {
       const updated = [...items];
@@ -80,9 +100,11 @@ const FormSales = ({
     setProductoSearch('');
   };
 
-  const handleRemoveItem = (productId) => {
+  const handleRemoveItemWithWarning = (productId) => {
     setItems(items.filter(i => i.product_id !== productId));
+    setStockWarnings(prev => prev.filter(w => w.product_id !== productId));
   };
+
 
   const total = items.reduce((sum, i) => sum + i.subtotal, 0);
   const selectedCustomer = customers.find(c => c.id === parseInt(selectedCustomerId));
@@ -287,6 +309,23 @@ const FormSales = ({
                 </div>
               )}
 
+              {stockWarnings.length > 0 && (
+                <div className="col-12">
+                  <div className="alert alert-warning py-2 mb-0">
+                    <i className="bi bi-exclamation-triangle-fill me-2"></i>
+                    <strong>Stock insuficiente:</strong>
+                    <ul className="mb-0 mt-1 ps-3">
+                      {stockWarnings.map(w => (
+                        <li key={w.product_id} className="small">
+                          <strong>{w.name}</strong>: stock disponible {w.stock}, solicitado {w.solicitado}.
+                          La venta se registrará con stock negativo.
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+
               {items.length > 0 && (
                 <div className="col-12">
                   <div className="table-responsive">
@@ -318,7 +357,7 @@ const FormSales = ({
                               <button
                                 type="button"
                                 className="btn btn-sm btn-outline-danger"
-                                onClick={() => handleRemoveItem(i.product_id)}
+                                onClick={() => handleRemoveItemWithWarning(i.product_id)}
                               >
                                 <i className="bi bi-trash"></i>
                               </button>
@@ -394,6 +433,15 @@ const FormSales = ({
                   </table>
                 </div>
               </div>
+
+              {stockWarnings.length > 0 && (
+                <div className="col-12">
+                  <div className="alert alert-warning py-2 mb-0">
+                    <i className="bi bi-exclamation-triangle-fill me-2"></i>
+                    <strong>Advertencia:</strong> hay productos con stock insuficiente. La venta se guardará y el stock quedará en negativo hasta que ingreses una compra.
+                  </div>
+                </div>
+              )}
 
               <div className="col-md-4">
                 <label className="form-label">
