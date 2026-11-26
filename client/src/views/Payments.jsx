@@ -84,9 +84,12 @@ const Payments = () => {
   const loadSales = (q = '', p = 1, from = '', to = '', status = 'pending', silent = false) => {
     if (!silent) setLoading(true);
     const params = { page: p, limit: LIMIT, status };
-    if (q) params.q = q;
-    if (from) params.date_from = from;
-    if (to) params.date_to = to;
+    if (q) {
+      params.q = q;
+    } else {
+      if (from) params.date_from = from;
+      if (to) params.date_to = to;
+    }
     axios.get('/sales', { params })
       .then(res => {
         const data = res.data;
@@ -268,6 +271,7 @@ const Payments = () => {
               <div className="d-flex align-items-center gap-2 mt-1">
                 <button
                   className="btn btn-sm btn-outline-secondary"
+                  disabled={!!search}
                   onClick={() => {
                     const [y, m] = selectedMonth.split('-').map(Number);
                     const prev = new Date(y, m - 2, 1);
@@ -278,23 +282,30 @@ const Payments = () => {
                 </button>
                 <input
                   type="month"
-                  className="form-control form-control-sm period-month-input"
+                  className={`form-control form-control-sm period-month-input${search ? ' opacity-50' : ''}`}
                   value={selectedMonth}
                   max={new Date().toISOString().slice(0, 7)}
+                  disabled={!!search}
                   onChange={e => setSelectedMonth(e.target.value)}
                 />
                 <button
                   className="btn btn-sm btn-outline-secondary"
+                  disabled={!!search || selectedMonth >= new Date().toISOString().slice(0, 7)}
                   onClick={() => {
                     const [y, m] = selectedMonth.split('-').map(Number);
                     const next = new Date(y, m, 1);
                     setSelectedMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`);
                   }}
-                  disabled={selectedMonth >= new Date().toISOString().slice(0, 7)}
                 >
                   <i className="bi bi-chevron-right"></i>
                 </button>
               </div>
+              {search && (
+                <small className="text-info d-block mt-1">
+                  <i className="bi bi-info-circle me-1"></i>
+                  Buscando en todos los meses
+                </small>
+              )}
             </div>
 
             <div className="card-body p-3">
