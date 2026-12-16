@@ -28,10 +28,12 @@ const CustomerAccountModal = ({ show, customer, onClose }) => {
   if (!show) return null;
 
   const handlePrint = () => {
+    document.body.classList.add('printing-account-statement');
     const prev = document.title;
     document.title = `kreditfy-${data?.customer?.name || customer?.name || 'estado-de-cuenta'}`;
     window.print();
     document.title = prev;
+    document.body.classList.remove('printing-account-statement');
   };
 
   return (

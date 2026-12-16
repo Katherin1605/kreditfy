@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   getPayments,
+  getPaymentsLog,
   getPaymentById,
   getPaymentsBySaleId,
   createPayment,
@@ -13,6 +14,7 @@ import { resolveTenant } from "../src/middleware/resolveTenant.js";
 const router = Router();
 
 router.get("/payments", authenticateToken, resolveTenant, getPayments);
+router.get("/payments/log", authenticateToken, resolveTenant, getPaymentsLog);
 router.get("/payments/sale/:sale_id", authenticateToken, resolveTenant, getPaymentsBySaleId);
 router.get("/payments/:id", authenticateToken, resolveTenant, getPaymentById);
 router.post("/payments", authenticateToken, resolveTenant, createPayment);

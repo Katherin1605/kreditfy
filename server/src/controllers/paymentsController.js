@@ -1,6 +1,18 @@
 import * as paymentModel from "../models/paymentsModel.js";
+// getPaymentsByDateRange expuesto vía getPaymentsLog
 import * as salesModel   from "../models/salesModel.js";
 import * as auditModel   from "../models/auditModel.js";
+
+export const getPaymentsLog = async (req, res) => {
+  try {
+    const { date_from, date_to } = req.query;
+    const payments = await paymentModel.getPaymentsByDateRange(req.tenantId, date_from, date_to);
+    res.json(payments);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error al obtener el registro de pagos' });
+  }
+};
 
 export const getPayments = async (req, res) => {
   try {

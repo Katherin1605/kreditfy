@@ -1304,54 +1304,97 @@ table tbody tr:hover {
   font-size: 0.85rem;
 }
 
+/* ── Registro de pagos (pestaña Pagos) ─────────── */
+.log-filter-date-input {
+  max-width: 180px;
+}
+
+.payments-log-day-header td {
+  background: var(--bg-page, #f5f3ff);
+  color: var(--primary-color, #4f46e5);
+  font-weight: 600;
+  font-size: 0.82rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid #e0dcf8;
+}
+
+.payments-log-day-header:first-child td {
+  border-top: none;
+}
+
 /* ── Impresión ─────────────────────────────────── */
 .print-only { display: none; }
 
 @media print {
-  body * { visibility: hidden; }
-  .account-statement-printable,
-  .account-statement-printable * { visibility: visible; }
-  .account-statement-printable {
-    position: fixed;
-    inset: 0;
-    padding: 1.5cm 2cm;
-    background: white;
-    overflow: visible;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
+  /* ─── Resets globales ─── */
+  html, body { background: white !important; min-height: 0 !important; height: auto !important; }
+  .sidebar, .sidebar-overlay, .sidebar-toggle-btn,
+  .mobile-hamburger, .modal-backdrop { display: none !important; }
   .print-only { display: block !important; }
-  .account-statement-sale-block { break-inside: avoid; margin-bottom: 0.75rem; }
 
-  /* Encabezado del PDF */
+  /* ─── Estado de cuenta (body.printing-account-statement) ─── */
+  body.printing-account-statement .layout-main {
+    margin-left: 0 !important; padding: 0 !important;
+    min-height: 0 !important; height: auto !important; overflow: visible !important;
+  }
+  body.printing-account-statement .layout-main > *:not(.modal) { display: none !important; }
+  body.printing-account-statement .modal {
+    position: static !important; overflow: visible !important; padding: 0 !important;
+  }
+  body.printing-account-statement .modal-dialog {
+    position: static !important; max-width: 100% !important; margin: 0 !important; transform: none !important;
+  }
+  body.printing-account-statement .modal-dialog-scrollable,
+  body.printing-account-statement .modal-dialog-scrollable .modal-body {
+    max-height: none !important; height: auto !important; overflow-y: visible !important;
+  }
+  body.printing-account-statement .modal-content {
+    position: static !important; border: none !important; box-shadow: none !important; overflow: visible !important;
+  }
+  body.printing-account-statement .modal-header { display: none !important; }
+  body.printing-account-statement .modal-body { padding: 0 !important; overflow: visible !important; }
+  .account-statement-printable {
+    padding: 1.5cm 2cm; background: white;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .account-statement-sale-block {
+    break-inside: avoid; margin-bottom: 0.75rem; border-color: #c0d0f5 !important;
+  }
   .account-statement-print-header {
-    background: #1a3e8c !important;
-    color: white !important;
-    border-radius: 8px;
-    padding: 1rem 1.25rem;
-    margin-bottom: 1.25rem;
-    display: flex !important;
-    justify-content: space-between;
-    align-items: flex-start;
+    background: #1a3e8c !important; color: white !important; border-radius: 8px;
+    padding: 1rem 1.25rem; margin-bottom: 1.25rem;
+    display: flex !important; justify-content: space-between; align-items: flex-start;
   }
   .account-statement-print-header h4 { color: white !important; margin: 0; font-size: 1.3rem; }
   .account-statement-print-header small { color: #a8c0e8 !important; font-size: 0.75rem; }
-
-  /* Sección cliente */
-  .account-statement-customer-box {
-    background: #eef4ff !important;
-    border: 1px solid #c7d9f8 !important;
-  }
+  .account-statement-customer-box { background: #eef4ff !important; border: 1px solid #c7d9f8 !important; }
   .account-statement-section-label { color: #1a3e8c !important; }
-
-  /* Tarjetas de resumen */
   .account-statement-summary-ventas   { background: #e8f0fe !important; border: 1px solid #c0d0f5 !important; }
   .account-statement-summary-cobrado  { background: #e8f8f0 !important; border: 1px solid #a8dfc0 !important; }
   .account-statement-summary-pendiente{ background: #fff8e1 !important; border: 1px solid #ffe082 !important; }
-
-  /* Cabecera de ventas */
   .account-statement-sale-header { background: #e8f0fe !important; border-color: #c0d0f5 !important; }
   .account-statement-sale-footer { background: #f5f8ff !important; border-color: #c0d0f5 !important; }
   .account-statement-payments-table thead th { color: #1a3e8c !important; border-color: #c0d0f5 !important; }
-  .account-statement-sale-block { border-color: #c0d0f5 !important; }
+
+  /* ─── Registro de pagos (body.printing-payment-log) ─── */
+  body.printing-payment-log .layout-main {
+    margin-left: 0 !important; padding: 0 !important;
+    min-height: 0 !important; height: auto !important; overflow: visible !important;
+  }
+  body.printing-payment-log .layout-main > *:not(.payments-log-printable) { display: none !important; }
+  .payments-log-printable {
+    padding: 1cm 1.5cm; background: white;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .payments-log-printable .card { border: none !important; box-shadow: none !important; }
+  .payments-log-printable .card-header { display: none !important; }
+  .payments-log-printable .card-body.border-bottom { display: none !important; }
+  .payments-log-printable .table th:last-child,
+  .payments-log-printable .table td:last-child { display: none !important; }
+  .payments-log-printable .card-body { padding: 0 !important; }
+  .payments-log-print-header {
+    display: flex !important; justify-content: space-between; align-items: flex-start;
+    border-bottom: 2px solid #4f46e5; padding-bottom: 0.75rem; margin-bottom: 1rem;
+  }
+  .payments-log-print-header h4 { margin: 0; font-size: 1.2rem; color: #1e1b4b; }
 }

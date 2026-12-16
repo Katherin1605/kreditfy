@@ -118,6 +118,24 @@ export const updatePayment = async (id, data, tenantId) => {
   }
 };
 
+export const getPaymentsByDateRange = async (tenantId, dateFrom, dateTo) => {
+  const params = [];
+  const conditions = [];
+  if (tenantId != null) { params.push(tenantId); conditions.push(`p.tenant_id = $${params.length}`); }
+  if (dateFrom) { params.push(dateFrom); conditions.push(`p.payment_date >= $${params.length}`); }
+  if (dateTo)   { params.push(dateTo);   conditions.push(`p.payment_date <= $${params.length}`); }
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const result = await pool.query(`
+    SELECT p.*, c.name AS customer_name
+    FROM payments p
+    JOIN sales s ON p.sale_id = s.id
+    JOIN customers c ON s.customer_id = c.id
+    ${where}
+    ORDER BY p.payment_date ASC, p.id ASC
+  `, params);
+  return result.rows;
+};
+
 export const deletePayment = async (id, tenantId) => {
   const params = [id];
   let where = 'WHERE id = $1';
