@@ -55,6 +55,7 @@ const Payments = () => {
   const [logMonth, setLogMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [paymentLog, setPaymentLog] = useState([]);
   const [loadingLog, setLoadingLog] = useState(false);
+  const [logSearch, setLogSearch] = useState('');
 
   const { confirmModal, ask } = useConfirm();
   const { rates } = useExchangeRates();
@@ -293,19 +294,25 @@ const Payments = () => {
   );
 
   /* ── Datos agrupados del log ────────────────── */
+  const paymentLogFiltered = useMemo(() => {
+    if (!logSearch.trim()) return paymentLog;
+    const q = logSearch.trim().toLowerCase();
+    return paymentLog.filter(p => p.customer_name?.toLowerCase().includes(q));
+  }, [paymentLog, logSearch]);
+
   const paymentLogGrouped = useMemo(() => {
     const groups = {};
-    paymentLog.forEach(p => {
+    paymentLogFiltered.forEach(p => {
       const day = (p.payment_date || '').split('T')[0];
       if (!groups[day]) groups[day] = [];
       groups[day].push(p);
     });
     return Object.entries(groups).sort(([a], [b]) => a.localeCompare(b));
-  }, [paymentLog]);
+  }, [paymentLogFiltered]);
 
   const logTotal = useMemo(
-    () => paymentLog.reduce((sum, p) => sum + parseFloat(p.amount), 0),
-    [paymentLog]
+    () => paymentLogFiltered.reduce((sum, p) => sum + parseFloat(p.amount), 0),
+    [paymentLogFiltered]
   );
 
   /* ── Render ─────────────────────────────────── */
@@ -767,9 +774,9 @@ const Payments = () => {
               <small className="text-muted">
                 Generado el {new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' })}
               </small>
-              {paymentLog.length > 0 && (
+              {paymentLogFiltered.length > 0 && (
                 <p className="mb-0 fw-bold">
-                  {paymentLog.length} {paymentLog.length === 1 ? 'pago' : 'pagos'} · {formatCurrency(logTotal, 'USD')}
+                  {paymentLogFiltered.length} {paymentLogFiltered.length === 1 ? 'pago' : 'pagos'} · {formatCurrency(logTotal, 'USD')}
                 </p>
               )}
             </div>
@@ -781,12 +788,12 @@ const Payments = () => {
               <div className="card-header dashboard-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div className="d-flex align-items-center gap-3">
                   <strong>Registro de Pagos</strong>
-                  {!loadingLog && paymentLog.length > 0 && (
-                    <span className="badge bg-secondary">{paymentLog.length} pagos · {formatCurrency(logTotal, 'USD')}</span>
+                  {!loadingLog && paymentLogFiltered.length > 0 && (
+                    <span className="badge bg-secondary">{paymentLogFiltered.length} pagos · {formatCurrency(logTotal, 'USD')}</span>
                   )}
                 </div>
                 <div className="d-flex align-items-center gap-2">
-                  {!loadingLog && paymentLog.length > 0 && (
+                  {!loadingLog && paymentLogFiltered.length > 0 && (
                     <button
                       type="button"
                       className="btn btn-sm btn-outline-secondary"
@@ -815,72 +822,89 @@ const Payments = () => {
                 </div>
               </div>
 
-              {/* Filtro de fecha */}
+              {/* Filtro de fecha + búsqueda */}
               <div className="card-body border-bottom py-3 px-3">
-                {logFilter === 'day' ? (
-                  <div className="d-flex align-items-center gap-2">
+                <div className="d-flex align-items-center gap-2">
+                  <div className="d-flex align-items-center gap-2 flex-shrink-0">
                     <button
                       className="btn btn-sm btn-outline-secondary"
                       onClick={() => {
-                        const d = new Date(selectedDay + 'T00:00:00');
-                        d.setDate(d.getDate() - 1);
-                        setSelectedDay(d.toISOString().split('T')[0]);
+                        if (logFilter === 'day') {
+                          const d = new Date(selectedDay + 'T00:00:00');
+                          d.setDate(d.getDate() - 1);
+                          setSelectedDay(d.toISOString().split('T')[0]);
+                        } else {
+                          const [y, m] = logMonth.split('-').map(Number);
+                          const prev = new Date(y, m - 2, 1);
+                          setLogMonth(`${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`);
+                        }
                       }}
                     >
                       <i className="bi bi-chevron-left"></i>
                     </button>
-                    <input
-                      type="date"
-                      className="form-control form-control-sm log-filter-date-input"
-                      value={selectedDay}
-                      max={new Date().toISOString().split('T')[0]}
-                      onChange={e => setSelectedDay(e.target.value)}
-                    />
-                    <button
-                      className="btn btn-sm btn-outline-secondary"
-                      disabled={selectedDay >= new Date().toISOString().split('T')[0]}
-                      onClick={() => {
-                        const d = new Date(selectedDay + 'T00:00:00');
-                        d.setDate(d.getDate() + 1);
-                        setSelectedDay(d.toISOString().split('T')[0]);
-                      }}
-                    >
-                      <i className="bi bi-chevron-right"></i>
-                    </button>
-                    <small className="text-muted ms-1">{formatDayHeader(selectedDay)}</small>
+                    {logFilter === 'day' ? (
+                      <>
+                        <input
+                          type="date"
+                          className="form-control form-control-sm log-filter-date-input"
+                          value={selectedDay}
+                          max={new Date().toISOString().split('T')[0]}
+                          onChange={e => setSelectedDay(e.target.value)}
+                        />
+                        <button
+                          className="btn btn-sm btn-outline-secondary"
+                          disabled={selectedDay >= new Date().toISOString().split('T')[0]}
+                          onClick={() => {
+                            const d = new Date(selectedDay + 'T00:00:00');
+                            d.setDate(d.getDate() + 1);
+                            setSelectedDay(d.toISOString().split('T')[0]);
+                          }}
+                        >
+                          <i className="bi bi-chevron-right"></i>
+                        </button>
+                        <small className="text-muted ms-1">{formatDayHeader(selectedDay)}</small>
+                      </>
+                    ) : (
+                      <>
+                        <input
+                          type="month"
+                          className="form-control form-control-sm period-month-input"
+                          value={logMonth}
+                          max={new Date().toISOString().slice(0, 7)}
+                          onChange={e => setLogMonth(e.target.value)}
+                        />
+                        <button
+                          className="btn btn-sm btn-outline-secondary"
+                          disabled={logMonth >= new Date().toISOString().slice(0, 7)}
+                          onClick={() => {
+                            const [y, m] = logMonth.split('-').map(Number);
+                            const next = new Date(y, m, 1);
+                            setLogMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`);
+                          }}
+                        >
+                          <i className="bi bi-chevron-right"></i>
+                        </button>
+                      </>
+                    )}
                   </div>
-                ) : (
-                  <div className="d-flex align-items-center gap-2">
-                    <button
-                      className="btn btn-sm btn-outline-secondary"
-                      onClick={() => {
-                        const [y, m] = logMonth.split('-').map(Number);
-                        const prev = new Date(y, m - 2, 1);
-                        setLogMonth(`${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`);
-                      }}
-                    >
-                      <i className="bi bi-chevron-left"></i>
-                    </button>
+                  <div className="input-group input-group-sm ms-auto log-search-input">
+                    <span className="input-group-text bg-white border-end-0">
+                      <i className="bi bi-search text-muted"></i>
+                    </span>
                     <input
-                      type="month"
-                      className="form-control form-control-sm period-month-input"
-                      value={logMonth}
-                      max={new Date().toISOString().slice(0, 7)}
-                      onChange={e => setLogMonth(e.target.value)}
+                      type="text"
+                      className="form-control border-start-0"
+                      placeholder="Filtrar por cliente..."
+                      value={logSearch}
+                      onChange={e => setLogSearch(e.target.value)}
                     />
-                    <button
-                      className="btn btn-sm btn-outline-secondary"
-                      disabled={logMonth >= new Date().toISOString().slice(0, 7)}
-                      onClick={() => {
-                        const [y, m] = logMonth.split('-').map(Number);
-                        const next = new Date(y, m, 1);
-                        setLogMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`);
-                      }}
-                    >
-                      <i className="bi bi-chevron-right"></i>
-                    </button>
+                    {logSearch && (
+                      <button className="btn btn-outline-secondary" type="button" onClick={() => setLogSearch('')}>
+                        <i className="bi bi-x"></i>
+                      </button>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
 
               {/* Tabla de pagos */}
@@ -895,6 +919,11 @@ const Payments = () => {
                   <p className="text-muted text-center py-5">
                     <i className="bi bi-inbox fs-3 d-block mb-2"></i>
                     No hay pagos registrados para este período
+                  </p>
+                ) : paymentLogFiltered.length === 0 ? (
+                  <p className="text-muted text-center py-5">
+                    <i className="bi bi-search fs-3 d-block mb-2"></i>
+                    Sin resultados para &ldquo;{logSearch}&rdquo;
                   </p>
                 ) : (
                   <div className="table-responsive">
@@ -911,7 +940,7 @@ const Payments = () => {
                       </thead>
                       <tbody>
                         {logFilter === 'day'
-                          ? paymentLog.map(p => {
+                          ? paymentLogFiltered.map(p => {
                               const bs = p.exchange_rate ? parseFloat(p.amount) * parseFloat(p.exchange_rate) : null;
                               return (
                                 <tr key={p.id}>

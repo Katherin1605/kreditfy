@@ -1309,6 +1309,10 @@ table tbody tr:hover {
   max-width: 180px;
 }
 
+.log-search-input {
+  max-width: 220px;
+}
+
 .payments-log-day-header td {
   background: var(--bg-page, #f5f3ff);
   color: var(--primary-color, #4f46e5);
