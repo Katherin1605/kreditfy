@@ -48,6 +48,7 @@ const Payments = () => {
   const [editingPayment, setEditingPayment] = useState(null);
   const [payForm, setPayForm] = useState({ cuotasAPagar: 1, amount: '', method: '', payment_date: new Date().toISOString().split('T')[0], exchange_rate: '' });
   const debounceRef = useRef(null);
+  const skipRateFetchRef = useRef(false);
 
   /* ── Estado: pestaña Pagos ──────────────────── */
   const [logFilter, setLogFilter] = useState('month'); // 'day' | 'month'
@@ -88,6 +89,7 @@ const Payments = () => {
 
   useEffect(() => {
     if (!showPayForm) return;
+    if (skipRateFetchRef.current) { skipRateFetchRef.current = false; return; }
     axios.get('/exchange-rates', { params: { date: payForm.payment_date } })
       .then(res => { if (res.data.USD) setPayForm(prev => ({ ...prev, exchange_rate: String(res.data.USD) })); })
       .catch(() => {});
@@ -193,6 +195,7 @@ const Payments = () => {
   };
 
   const handleEditPago = (pago) => {
+    skipRateFetchRef.current = true;
     setEditingPayment(pago);
     setPayForm({
       cuotasAPagar: 1,
